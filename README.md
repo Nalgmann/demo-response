@@ -1,73 +1,96 @@
-# React + TypeScript + Vite
+# Demo Engineer Take-Home Exercise
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+## The Scenario
 
-Currently, two official plugins are available:
+You're a Demo Engineer at a life insurance technology company. Tomorrow morning, your sales team has a demo with a prospect — a large annuity carrier. You pull up the agent portal demo environment to verify everything looks good, and you notice problems.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+The portal has an **Agent Book of Business** page that displays a summary of an agent's policies. It fetches data from a backend API and renders it in a table.
 
-## React Compiler
+You've been given the relevant source files. **Find and fix the bugs so the demo is ready.**
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## What You're Looking At
 
-## Expanding the ESLint configuration
+This is a simplified version of our stack:
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+| File | What it does |
+|------|-------------|
+| `policyService.ts` | Backend service — fetches raw policy data and transforms it for the API response |
+| `PolicyTable.tsx` | React component — renders the agent's book of business |
+| `types.ts` | Shared TypeScript types used by both layers |
+| `policyData.ts` | Mock data — stands in for our database |
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
+## What the Demo Should Look Like
 
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
+When working correctly, the Agent Book of Business page should display:
 
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+- **Agent Name** at the top: "Margaret Chen"
+- A table of the agent's policies showing: Policy Number, Insured Name, Product, Status, and Annual Premium
+- Annual Premium should be displayed as a dollar amount (e.g., "$12,000.00")
+- **Total Annual Premium** summed at the bottom
+- Only **active** and **pending** policies should appear — not cancelled ones
+- Policies sorted by policy number
+
+The agent (Margaret Chen, agent ID `"AGT-1001"`) has 5 policies in the system. One is cancelled, so **4 policies** should appear in the table. Values should all appear as logically expected.
+
+## What's Actually Happening
+
+When you run the code in its current state, you'll notice things aren't right. Some issues will be obvious. Others are more subtle — the kind of thing a prospect might catch mid-demo and ask about (questions about configurability, component rendering logic, realistic and correct data values, etc.).
+
+## Your Task
+
+1. Review the code across all files
+2. Identify the bugs
+3. Fix them
+4. Be prepared to walk us through your debugging process on a follow-up call — we're more interested in *how you found each issue* than the fixes themselves
+
+## Setup
+
+These are plain TypeScript files. You can:
+- Read through them and identify issues by inspection
+- Or set up a quick environment to run them (`ts-node`, etc.) — whatever is natural for you
+
+There is no trick question here. The types are correct. The mock data represents what would really come back from our database. The bugs are the kind of real-world issues that show up when code gets written against one data shape and the data evolves.
+
+**Time expectation: about 1 hour.**
+
+---
+## Changes
+### 1. policyService.ts
+Changed quarter miltiplier from `2` to `4`
+```ts
+const annualizePremium = (premium: RawPolicy["premium"]): number => {
+  switch (premium.frequency) {
+    case "monthly":
+      return premium.amount * 12;
+    case "quarterly":
+      return premium.amount * 4; // PREV: 2
+    case "annual":
+      return premium.amount;
+  }
+};
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+### 2. policyService.ts
+Change from only getting policies from `AGT-1001` to any
+```ts
+ const agentPolicies = policies
+    .filter((p) => p.agentID === agentID && p.status !== "cancelled") // PREV: Only agent "AGT-1001"???
+    .map(toSummary)
+    .sort((a, b) => a.policyNumber.localeCompare(b.policyNumber));
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+  const totalAnnualPremium = agentPolicies.reduce(
+    (sum, p) => sum + p.annualPremium,
+    0
+  );
+};
+```
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+### 3. PolicyTable.ts
+Removed `visiblePolicies` variable because policies are already filtered in the service
+```ts
+ /*const visiblePolicies = data.policies.filter(
+    (p) => p.status !== "active" && p.status !== "pending" 
+    // Showing cancelled when already filtered out?? It will render nothing
+  );*/
+};
 ```
